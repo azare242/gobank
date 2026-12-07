@@ -75,5 +75,26 @@ USER 0:0
 COPY --from=healing-build /out/healing-controller /usr/local/bin/healing-controller
 ENTRYPOINT ["healing-controller"]
 
+FROM build AS eventstream-build
+RUN CGO_ENABLED=0 go build -o /events/event-producer ./cmd/event-producer \
+    && CGO_ENABLED=0 go build -o /events/analytics-consumer ./cmd/analytics-consumer \
+    && CGO_ENABLED=0 go build -o /events/fraud-consumer ./cmd/fraud-consumer
+
+FROM sharded-runtime AS eventstream-runtime
+ENV LISTEN_ADDR=:8080
+EXPOSE 8080
+
+FROM eventstream-runtime AS event-producer
+COPY --from=eventstream-build /events/event-producer /usr/local/bin/event-producer
+ENTRYPOINT ["event-producer"]
+
+FROM eventstream-runtime AS analytics-consumer
+COPY --from=eventstream-build /events/analytics-consumer /usr/local/bin/analytics-consumer
+ENTRYPOINT ["analytics-consumer"]
+
+FROM eventstream-runtime AS fraud-consumer
+COPY --from=eventstream-build /events/fraud-consumer /usr/local/bin/fraud-consumer
+ENTRYPOINT ["fraud-consumer"]
+
 # Preserve the default Assignment 1 image used by standalone-compose.yml.
 FROM runtime AS legacy

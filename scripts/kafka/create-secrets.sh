@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+namespace=gobank-kafka
+name=gobank-kafka-secrets
+existing=$(kubectl -n "$namespace" get secret "$name" --ignore-not-found -o name)
+if [[ -n "$existing" ]]; then
+  echo "$name already exists in $namespace" >&2
+  exit 1
+fi
+
+python3 - <<'PYTHON' | kubectl create -f -
+import json
+import secrets
+
+password = secrets.token_hex(32)
+print(json.dumps({
+    "apiVersion": "v1",
+    "kind": "Secret",
+    "metadata": {"name": "gobank-kafka-secrets", "namespace": "gobank-kafka"},
+    "type": "Opaque",
+    "stringData": {
+        "POSTGRES_PASSWORD": password,
+        "DB_DSN": f"postgres://events:{password}@postgres:5432/events?sslmode=disable",
+    },
+}))
+PYTHON

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: eventstream-config
+  namespace: gobank-kafka
+data:
+  KAFKA_BROKERS: kafka-0.kafka-headless:9092,kafka-1.kafka-headless:9092,kafka-2.kafka-headless:9092
+  KAFKA_TOPIC: bank.transactions
+  KAFKA_DLQ_TOPIC: bank.transactions.dlq
+  DB_DRIVER: postgres
+  LISTEN_ADDR: ":8080"
+  FRAUD_AMOUNT_THRESHOLD: "100000"
+  FRAUD_VELOCITY_COUNT: "3"
+  FRAUD_VELOCITY_WINDOW: 1m
