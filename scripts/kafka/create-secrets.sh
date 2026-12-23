@@ -3,13 +3,17 @@ set -euo pipefail
 
 namespace=gobank-kafka
 name=gobank-kafka-secrets
-existing=$(kubectl -n "$namespace" get secret "$name" --ignore-not-found -o name)
+kubectl_cmd=(kubectl)
+if [[ -n "${KUBECTL_CONTEXT:-}" ]]; then
+  kubectl_cmd+=(--context "$KUBECTL_CONTEXT")
+fi
+existing=$("${kubectl_cmd[@]}" -n "$namespace" get secret "$name" --ignore-not-found -o name)
 if [[ -n "$existing" ]]; then
   echo "$name already exists in $namespace" >&2
   exit 1
 fi
 
-python3 - <<'PYTHON' | kubectl create -f -
+python3 - <<'PYTHON' | "${kubectl_cmd[@]}" create -f -
 import json
 import secrets
 
