@@ -23,6 +23,20 @@ type Config struct {
 
 // OpenConfig connects and migrates the same models on either supported dialect.
 func OpenConfig(config Config) (*gorm.DB, error) {
+	db, err := OpenRaw(config)
+	if err != nil {
+		return nil, err
+	}
+	if err := db.AutoMigrate(&models.User{}, &models.Account{}, &models.AuditLog{}); err != nil {
+		sqlDB, _ := db.DB()
+		_ = sqlDB.Close()
+		return nil, fmt.Errorf("migrate database: %w", err)
+	}
+	return db, nil
+}
+
+// OpenRaw connects without migrating any application models.
+func OpenRaw(config Config) (*gorm.DB, error) {
 	var dialector gorm.Dialector
 	driver := strings.ToLower(strings.TrimSpace(config.Driver))
 	if driver == "" {
@@ -59,10 +73,6 @@ func OpenConfig(config Config) (*gorm.DB, error) {
 	} else {
 		sqlDB.SetMaxOpenConns(20)
 		sqlDB.SetMaxIdleConns(5)
-	}
-	if err := db.AutoMigrate(&models.User{}, &models.Account{}, &models.AuditLog{}); err != nil {
-		_ = sqlDB.Close()
-		return nil, fmt.Errorf("migrate database: %w", err)
 	}
 	return db, nil
 }

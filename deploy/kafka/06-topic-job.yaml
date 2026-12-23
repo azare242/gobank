@@ -1,0 +1,36 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-topics
+  namespace: gobank-kafka
+spec:
+  activeDeadlineSeconds: 600
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: kafka-topics
+          image: apache/kafka:4.0.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: KAFKA_HEAP_OPTS
+              value: -Xms64m -Xmx256m
+          command:
+            - /bin/bash
+            - -ec
+            - |
+              create_topic() {
+                topic="$1"
+                shift
+                /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 \
+                  --create --if-not-exists --topic "$topic" --partitions 3 \
+                  --replication-factor 3 --config min.insync.replicas=2 \
+                  --config unclean.leader.election.enable=false "$@"
+              }
+              until create_topic bank.transactions --config retention.ms=604800000; do
+                sleep 5
+              done
+              until create_topic bank.transactions.dlq --config max.message.bytes=8388608; do
+                sleep 5
+              done
